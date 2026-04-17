@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Bentley's Big Snack — The Gentleman of Orinda</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #E8DCC8;
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  color: #2C1810;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+/* ── Overlays ── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 18, 10, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  color: #F5F0E8;
+  text-align: center;
+  padding: 24px;
+}
+
+.overlay h1 {
+  font-size: clamp(1.8rem, 6vw, 3.6rem);
+  font-weight: 700;
+  color: #F5F0E8;
+  text-shadow: 3px 3px 0 #6B3A1F, 0 0 20px rgba(196,168,130,0.3);
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.overlay h2 {
+  font-size: clamp(1.4rem, 5vw, 2.4rem);
+  font-weight: 700;
+  margin-bottom: 0.3em;
+}
+
+.subtitle {
+  font-style: italic;
+  font-size: clamp(0.9rem, 2.5vw, 1.25rem);
+  color: #C4A882;
+  margin: 0.4em 0 2em;
+  letter-spacing: 0.05em;
+}
+
+.tagline {
+  font-style: italic;
+  color: #C4A882;
+  margin-bottom: 1.6em;
+  font-size: clamp(0.85rem, 2vw, 1.05rem);
+}
+
+.btn {
+  padding: 0.75em 2.4em;
+  background: #8B5E3C;
+  color: #F5F0E8;
+  border: 2px solid #A0703F;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: clamp(1rem, 3vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover { background: #A0703F; }
+.btn:active { transform: scale(0.96); }
+
+.final-score { font-size: 2.8rem; font-weight: 700; color: #C4A882; }
+.final-label { font-size: 0.7rem; letter-spacing: 0.18em; color: #9A8472; text-transform: uppercase; margin-bottom: 1.4em; }
+.new-high { color: #C4A882; font-style: italic; margin-bottom: 1em; font-size: 1rem; }
+.hint-text { margin-top: 14px; font-size: 0.72rem; color: #9A8472; line-height: 1.6; }
+
+/* ── Game Container ── */
+#gameContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+}
+
+/* ── HUD ── */
+#hud {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: #2C1810;
+  color: #F5F0E8;
+  padding: 7px 18px;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.hud-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 48px;
+}
+
+.hud-label {
+  font-size: 0.6rem;
+  color: #C4A882;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.hud-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#boostIndicator {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  background: rgba(74,124,89,0.25);
+  border: 1px solid #4A7C59;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 0.78rem;
+  color: #7DC87D;
+}
+#boostIndicator.active { display: flex; }
+
+#boostTrack {
+  width: 52px; height: 5px;
+  background: #1A1A1A;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#boostFill {
+  height: 100%;
+  background: #5B9E5F;
+  width: 100%;
+}
+
+/* ── Canvas wrapper ── */
+#canvasWrap {
+  position: relative;
+  border: 3px solid #2C1810;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 6px 24px rgba(44,24,16,0.45);
+  background: #7DAA6C;
+}
+
+canvas { display: block; }
+
+/* ── D-pad ── */
+#dpad {
+  display: none;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 56px);
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.dp {
+  width: 56px; height: 56px;
+  background: rgba(44,24,16,0.72);
+  border: 2px solid #6B3A1F;
+  border-radius: 8px;
+  color: #F5F0E8;
+  font-size: 1.25rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background 0.1s;
+}
+.dp:active { background: rgba(139,94,60,0.8); }
+.dp-blank { background: transparent !important; border: none !important; cursor: default; }
+
+@media (max-width: 640px) { #dpad { display: grid; } }
+@media (hover: none) and (pointer: coarse) { #dpad { display: grid; } }
+</style>
+</head>
+<body>
+
+<!-- ── Title ── -->
+<div class="overlay" id="titleScreen">
+  <svg width="110" height="110" viewBox="0 0 110 110" style="margin-bottom:14px" aria-hidden="true">
+    <!-- Ears -->
+    <polygon points="22,50 10,14 38,40" fill="#1A1A1A"/>
+    <polygon points="88,50 100,14 72,40" fill="#1A1A1A"/>
+    <!-- Head -->
+    <ellipse cx="55" cy="64" rx="36" ry="34" fill="#1A1A1A"/>
+    <!-- Blaze -->
+    <ellipse cx="55" cy="68" rx="15" ry="22" fill="#F5F0E8"/>
+    <!-- Eyes -->
+    <circle cx="40" cy="57" r="9" fill="#F5F0E8"/>
+    <circle cx="70" cy="57" r="9" fill="#F5F0E8"/>
+    <circle cx="41" cy="57" r="5" fill="#1A1A1A"/>
+    <circle cx="71" cy="57" r="5" fill="#1A1A1A"/>
+    <circle cx="43" cy="54" r="2" fill="#FFFFFF"/>
+    <circle cx="73" cy="54" r="2" fill="#FFFFFF"/>
+    <!-- Muzzle -->
+    <ellipse cx="55" cy="78" rx="16" ry="12" fill="#F5F0E8"/>
+    <!-- Nose -->
+    <ellipse cx="55" cy="72" rx="8" ry="5" fill="#1A1A1A"/>
+    <!-- Mouth line -->
+    <path d="M48 80 Q55 87 62 80" stroke="#9A8472" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  </svg>
+  <h1>Bentley's Big Snack</h1>
+  <div class="subtitle">The Gentleman of Orinda</div>
+  <button class="btn" id="startBtn">Let's Eat!</button>
+  <div class="hint-text">
+    Arrow keys / WASD to move &nbsp;·&nbsp; P to pause &nbsp;·&nbsp; Enter to restart<br>
+    iPad: swipe or use the D-pad below the board
+  </div>
+</div>
+
+<!-- ── Game Over ── -->
+<div class="overlay" id="gameOverScreen" style="display:none">
+  <h2>Oh no, Bentley!</h2>
+  <div class="tagline">Gentleman down.</div>
+  <div class="final-score" id="finalScore">0</div>
+  <div class="final-label">Final Score</div>
+  <div class="new-high" id="newHighMsg" style="display:none">🏆 New High Score!</div>
+  <button class="btn" id="restartBtn">Play Again</button>
+</div>
+
+<!-- ── Game ── -->
+<div id="gameContainer">
+  <div id="hud">
+    <div class="hud-item">
+      <span class="hud-label">Score</span>
+      <span class="hud-val" id="hudScore">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">Best</span>
+      <span class="hud-val" id="hudBest">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">Length</span>
+      <span class="hud-val" id="hudLen">1</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">Speed</span>
+      <span class="hud-val" id="hudSpeed">Strolling</span>
+    </div>
+    <div id="boostIndicator">
+      <span>🦷 ZOOOM</span>
+      <div id="boostTrack"><div id="boostFill"></div></div>
+    </div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="gc"></canvas>
+  </div>
+
+  <div id="dpad">
+    <div class="dp dp-blank"></div>
+    <button class="dp" id="dU">▲</button>
+    <div class="dp dp-blank"></div>
+    <button class="dp" id="dL">◀</button>
+    <div class="dp dp-blank"></div>
+    <button class="dp" id="dR">▶</button>
+    <div class="dp dp-blank"></div>
+    <button class="dp" id="dD">▼</button>
+    <div class="dp dp-blank"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════
+// Polyfill roundRect
+// ══════════════════════════════════════
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.arcTo(x + w, y, x + w, y + r, r);
+    this.lineTo(x + w, y + h - r);
+    this.arcTo(x + w, y + h, x + w - r, y + h, r);
+    this.lineTo(x + r, y + h);
+    this.arcTo(x, y + h, x, y + h - r, r);
+    this.lineTo(x, y + r);
+    this.arcTo(x, y, x + r, y, r);
+    this.closePath();
+  };
+}
+
+// ══════════════════════════════════════
+// Config
+// ══════════════════════════════════════
+const GRID_D = 20, GRID_M = 16;
+const DPAD_H = 202; // approx height of dpad+gap
+const HUD_H = 54;
+const PAD = 28;
+
+function isMobile() {
+  return window.innerWidth <= 640 || window.matchMedia('(hover:none) and (pointer:coarse)').matches;
+}
+
+function calcLayout() {
+  const mobile = isMobile();
+  const G = mobile ? GRID_M : GRID_D;
+  const extraH = mobile ? DPAD_H : 0;
+  const avW = window.innerWidth - PAD;
+  const avH = window.innerHeight - HUD_H - extraH - PAD - 32;
+  const cell = Math.max(14, Math.floor(Math.min(avW, avH) / G));
+  return { G, cell };
+}
+
+function baseInterval(len) {
+  if (len <= 5)  return 180;
+  if (len <= 10) return 150;
+  if (len <= 15) return 120;
+  if (len <= 20) return 95;
+  if (len <= 25) return 75;
+  return 60;
+}
+
+function speedLabel(len) {
+  if (len <= 5)  return 'Strolling';
+  if (len <= 10) return 'Trotting';
+  if (len <= 15) return 'Zooming';
+  if (len <= 20) return 'Full Zoomies';
+  if (len <= 25) return 'Chaos Mode';
+  return 'Gone Feral';
+}
+
+// ══════════════════════════════════════
+// State
+// ══════════════════════════════════════
+let G, CELL;
+let snake, dir, nextDir;
+let kibble, cheese, greenie;
+let score, highScore;
+let growQ;
+let running, paused;
+let tickInterval;
+let boostActive, boostEnd;
+let cheeseTO, greenieTO, greenieSpawnTO;
+let boostTO;
+let flashGreen;
+let rafId, lastTick;
+
+function loadHigh() {
+  return parseInt(localStorage.getItem('bentleyHigh') || '0', 10);
+}
+
+// ══════════════════════════════════════
+// Canvas
+// ══════════════════════════════════════
+const canvas = document.getElementById('gc');
+const ctx = canvas.getContext('2d');
+
+function setupCanvas() {
+  const layout = calcLayout();
+  G = layout.G;
+  CELL = layout.cell;
+  canvas.width = G * CELL;
+  canvas.height = G * CELL;
+}
+
+// ══════════════════════════════════════
+// Drawing helpers
+// ══════════════════════════════════════
+
+function drawBoard() {
+  for (let y = 0; y < G; y++) {
+    for (let x = 0; x < G; x++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? '#7DAA6C' : '#82B371';
+      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+  }
+  // Subtle border inside
+  ctx.strokeStyle = 'rgba(44,24,16,0.08)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x <= G; x++) {
+    ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, G * CELL); ctx.stroke();
+  }
+  for (let y = 0; y <= G; y++) {
+    ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(G * CELL, y * CELL); ctx.stroke();
+  }
+}
+
+// Head: drawn facing UP by default, rotated per direction
+function drawHead(gx, gy, d) {
+  const cx = gx * CELL + CELL / 2;
+  const cy = gy * CELL + CELL / 2;
+  const r = CELL * 0.44;
+
+  let angle = 0; // up
+  if (d.dx === 1 && d.dy === 0)  angle = Math.PI / 2;   // right
+  if (d.dx === -1 && d.dy === 0) angle = -Math.PI / 2;  // left
+  if (d.dx === 0 && d.dy === 1)  angle = Math.PI;        // down
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  const headCol = flashGreen ? '#3A6B42' : '#1A1A1A';
+  const blazeCol = flashGreen ? '#6DC87D' : '#F5F0E8';
+
+  // Ears (bat ears, pointing up)
+  ctx.fillStyle = headCol;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.52, -r * 0.35);
+  ctx.lineTo(-r * 0.78, -r * 1.25);
+  ctx.lineTo(-r * 0.18, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(r * 0.52, -r * 0.35);
+  ctx.lineTo(r * 0.78, -r * 1.25);
+  ctx.lineTo(r * 0.18, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+
+  // Head circle
+  ctx.fillStyle = headCol;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.88, r, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // White blaze down center
+  ctx.fillStyle = blazeCol;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.08, r * 0.34, r * 0.65, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Left eye (white + pupil + shine)
+  ctx.fillStyle = blazeCol;
+  ctx.beginPath();
+  ctx.arc(-r * 0.3, -r * 0.12, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1A1A1A';
+  ctx.beginPath();
+  ctx.arc(-r * 0.28, -r * 0.1, r * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(-r * 0.23, -r * 0.17, r * 0.06, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Right eye
+  ctx.fillStyle = blazeCol;
+  ctx.beginPath();
+  ctx.arc(r * 0.3, -r * 0.12, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1A1A1A';
+  ctx.beginPath();
+  ctx.arc(r * 0.28, -r * 0.1, r * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(r * 0.33, -r * 0.17, r * 0.06, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Muzzle
+  ctx.fillStyle = blazeCol;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.52, r * 0.44, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Nose
+  ctx.fillStyle = headCol === '#1A1A1A' ? '#1A1A1A' : '#2A5A30';
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.32, r * 0.2, r * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBody(gx, gy, isTail) {
+  const cx = gx * CELL + CELL / 2;
+  const cy = gy * CELL + CELL / 2;
+  const r = CELL * 0.38;
+
+  const bodyCol = flashGreen ? '#3A6B42' : '#1A1A1A';
+  const chestCol = flashGreen ? '#6DC87D' : '#F5F0E8';
+
+  ctx.fillStyle = bodyCol;
+  ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.32);
+  ctx.fill();
+
+  if (!isTail) {
+    // Tuxedo chest patch
+    ctx.fillStyle = chestCol;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.38, r * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Tail nub
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.ellipse(cx + r * 0.55, cy, r * 0.28, r * 0.18, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawKibble(gx, gy) {
+  const cx = gx * CELL + CELL / 2;
+  const cy = gy * CELL + CELL / 2;
+  const r = CELL * 0.28;
+
+  ctx.fillStyle = '#7A4E2D';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r * 1.15, r * 0.82, Math.PI / 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9A6040';
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.1, cy - r * 0.1, r * 0.52, r * 0.35, Math.PI / 5, 0, Math.PI * 2);
+  ctx.fill();
+  // Shine
+  ctx.fillStyle = 'rgba(255,220,180,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.4, cy - r * 0.3, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCheese(gx, gy, now) {
+  const cx = gx * CELL + CELL / 2;
+  const cy = gy * CELL + CELL / 2;
+  const r = CELL * 0.3;
+  const pulse = 1 + 0.07 * Math.sin(now / 210);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(pulse, pulse);
+
+  ctx.fillStyle = '#F5A623';
+  ctx.roundRect(-r, -r * 0.92, r * 2, r * 1.85, 3);
+  ctx.fill();
+
+  // Holes
+  ctx.fillStyle = '#D4880A';
+  const holes = [[-r * 0.38, r * 0.0], [r * 0.28, r * 0.42], [-r * 0.1, -r * 0.4]];
+  for (const [hx, hy] of holes) {
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, r * 0.16, r * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.32, -r * 0.48, r * 0.26, r * 0.13, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawGreenie(gx, gy, now) {
+  const cx = gx * CELL + CELL / 2;
+  const cy = gy * CELL + CELL / 2;
+  const r = CELL * 0.26;
+  const pulse = 1 + 0.07 * Math.sin(now / 190);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(pulse, pulse);
+
+  ctx.fillStyle = '#4A8C54';
+
+  // Left knobs
+  ctx.beginPath(); ctx.arc(-r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  // Right knobs
+  ctx.beginPath(); ctx.arc( r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc( r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  // Shaft
+  ctx.fillRect(-r * 1.2, -r * 0.26, r * 2.4, r * 0.52);
+
+  // Highlight stripe
+  ctx.fillStyle = '#7DC87D';
+  ctx.fillRect(-r * 0.65, -r * 0.1, r * 1.3, r * 0.2);
+
+  ctx.restore();
+}
+
+function renderPause() {
+  ctx.fillStyle = 'rgba(30,18,10,0.62)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#F5F0E8';
+  ctx.font = `bold ${Math.round(CELL * 1.8)}px Palatino, Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2 - CELL * 0.2);
+  ctx.font = `${Math.round(CELL * 0.7)}px Palatino, Georgia, serif`;
+  ctx.fillStyle = '#C4A882';
+  ctx.fillText('press P to continue', canvas.width / 2, canvas.height / 2 + CELL * 1.2);
+}
+
+function render(now) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawBoard();
+
+  if (kibble) drawKibble(kibble.x, kibble.y);
+  if (cheese) drawCheese(cheese.x, cheese.y, now);
+  if (greenie) drawGreenie(greenie.x, greenie.y, now);
+
+  // Body (tail → neck, then head)
+  for (let i = snake.length - 1; i >= 1; i--) {
+    drawBody(snake[i].x, snake[i].y, i === snake.length - 1);
+  }
+  if (snake.length > 0) drawHead(snake[0].x, snake[0].y, dir);
+
+  if (paused) renderPause();
+}
+
+// ══════════════════════════════════════
+// Game logic
+// ══════════════════════════════════════
+
+function emptyCell() {
+  const occ = new Set(snake.map(s => `${s.x},${s.y}`));
+  if (kibble) occ.add(`${kibble.x},${kibble.y}`);
+  if (cheese) occ.add(`${cheese.x},${cheese.y}`);
+  if (greenie) occ.add(`${greenie.x},${greenie.y}`);
+  for (let tries = 0; tries < 2000; tries++) {
+    const x = Math.floor(Math.random() * G);
+    const y = Math.floor(Math.random() * G);
+    if (!occ.has(`${x},${y}`)) return { x, y };
+  }
+  return null;
+}
+
+function spawnKibble() { kibble = emptyCell(); }
+
+function spawnCheese() {
+  cheese = emptyCell();
+  clearTimeout(cheeseTO);
+  cheeseTO = setTimeout(() => { cheese = null; }, 8000);
+}
+
+function spawnGreenie() {
+  if (greenie) return;
+  greenie = emptyCell();
+  clearTimeout(greenieTO);
+  greenieTO = setTimeout(() => {
+    greenie = null;
+    scheduleGreenie();
+  }, 10000);
+}
+
+function scheduleGreenie() {
+  clearTimeout(greenieSpawnTO);
+  greenieSpawnTO = setTimeout(spawnGreenie, 20000 + Math.random() * 10000);
+}
+
+function activateBoost() {
+  clearTimeout(boostTO);
+  boostActive = true;
+  boostEnd = performance.now() + 8000;
+  flashGreen = true;
+  document.getElementById('boostIndicator').classList.add('active');
+
+  // Brief flash on activation
+  let flashes = 0;
+  const flashId = setInterval(() => {
+    flashGreen = !flashGreen;
+    if (++flashes >= 8) { clearInterval(flashId); flashGreen = true; }
+  }, 120);
+
+  // Boost speed: 35% faster, min 50ms
+  tickInterval = Math.max(50, Math.round(baseInterval(snake.length) * 0.65));
+
+  boostTO = setTimeout(() => {
+    boostActive = false;
+    flashGreen = false;
+    document.getElementById('boostIndicator').classList.remove('active');
+    // Snap back to base (gradual via rAF timing naturally)
+    tickInterval = baseInterval(snake.length);
+  }, 8000);
+}
+
+function tick() {
+  dir = nextDir;
+
+  const nx = snake[0].x + dir.dx;
+  const ny = snake[0].y + dir.dy;
+
+  // Wall
+  if (nx < 0 || nx >= G || ny < 0 || ny >= G) { endGame(); return; }
+
+  // Self (exclude tail if not growing, since it vacates)
+  const checkTo = growQ > 0 ? snake.length : snake.length - 1;
+  for (let i = 0; i < checkTo; i++) {
+    if (snake[i].x === nx && snake[i].y === ny) { endGame(); return; }
+  }
+
+  let ateGreenie = false;
+
+  if (kibble && nx === kibble.x && ny === kibble.y) {
+    score += 10;
+    growQ++;
+    kibble = null;
+    spawnKibble();
+    if (!cheese && Math.random() < 0.2) spawnCheese();
+  }
+
+  if (cheese && nx === cheese.x && ny === cheese.y) {
+    score += 25;
+    growQ++;
+    clearTimeout(cheeseTO);
+    cheese = null;
+  }
+
+  if (greenie && nx === greenie.x && ny === greenie.y) {
+    score += 50;
+    growQ += 2;
+    clearTimeout(greenieTO);
+    greenie = null;
+    ateGreenie = true;
+    scheduleGreenie();
+  }
+
+  snake.unshift({ x: nx, y: ny });
+  if (growQ > 0) growQ--;
+  else snake.pop();
+
+  if (ateGreenie) activateBoost();
+
+  // Keep base speed updated when not boosting
+  if (!boostActive) tickInterval = baseInterval(snake.length);
+
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudBest').textContent = Math.max(highScore, score);
+  document.getElementById('hudLen').textContent = snake.length;
+  document.getElementById('hudSpeed').textContent = speedLabel(snake.length);
+
+  if (boostActive) {
+    const rem = Math.max(0, boostEnd - performance.now());
+    document.getElementById('boostFill').style.width = (rem / 8000 * 100) + '%';
+  }
+}
+
+function startGame() {
+  setupCanvas();
+
+  const sx = Math.floor(G / 2);
+  const sy = Math.floor(G / 2);
+  snake = [{ x: sx, y: sy }];
+  dir = { dx: 1, dy: 0 };
+  nextDir = { dx: 1, dy: 0 };
+  score = 0;
+  growQ = 0;
+  paused = false;
+  running = true;
+  boostActive = false;
+  flashGreen = false;
+  tickInterval = 180;
+
+  highScore = loadHigh();
+
+  clearTimeout(cheeseTO);
+  clearTimeout(greenieTO);
+  clearTimeout(greenieSpawnTO);
+  clearTimeout(boostTO);
+
+  cheese = null;
+  greenie = null;
+  kibble = null;
+
+  document.getElementById('boostIndicator').classList.remove('active');
+  document.getElementById('hudBest').textContent = highScore;
+
+  spawnKibble();
+  scheduleGreenie();
+
+  lastTick = 0;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+}
+
+function endGame() {
+  running = false;
+  clearTimeout(cheeseTO);
+  clearTimeout(greenieTO);
+  clearTimeout(greenieSpawnTO);
+  clearTimeout(boostTO);
+
+  let newHigh = false;
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('bentleyHigh', highScore);
+    newHigh = true;
+  }
+
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('newHighMsg').style.display = newHigh ? 'block' : 'none';
+  document.getElementById('gameOverScreen').style.display = 'flex';
+}
+
+// ══════════════════════════════════════
+// Main RAF loop
+// ══════════════════════════════════════
+function loop(now) {
+  if (!running) return;
+
+  if (!paused && now - lastTick >= tickInterval) {
+    lastTick = now;
+    tick();
+    if (!running) return; // game over happened
+  }
+
+  render(now);
+  rafId = requestAnimationFrame(loop);
+}
+
+// ══════════════════════════════════════
+// Controls
+// ══════════════════════════════════════
+const KEY_MAP = {
+  ArrowUp:    { dx:  0, dy: -1 },
+  ArrowDown:  { dx:  0, dy:  1 },
+  ArrowLeft:  { dx: -1, dy:  0 },
+  ArrowRight: { dx:  1, dy:  0 },
+  w: { dx: 0, dy: -1 }, W: { dx: 0, dy: -1 },
+  s: { dx: 0, dy:  1 }, S: { dx: 0, dy:  1 },
+  a: { dx: -1, dy: 0 }, A: { dx: -1, dy: 0 },
+  d: { dx:  1, dy: 0 }, D: { dx:  1, dy: 0 },
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('gameOverScreen').style.display !== 'none') {
+      document.getElementById('gameOverScreen').style.display = 'none';
+      startGame();
+    } else if (document.getElementById('titleScreen').style.display !== 'none') {
+      document.getElementById('titleScreen').style.display = 'none';
+      startGame();
+    }
+    return;
+  }
+
+  if ((e.key === 'p' || e.key === 'P') && running) {
+    paused = !paused;
+    if (!paused) {
+      lastTick = performance.now();
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    }
+    return;
+  }
+
+  const mv = KEY_MAP[e.key];
+  if (mv && running && !paused) {
+    if (mv.dx !== -dir.dx || mv.dy !== -dir.dy) nextDir = mv;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+  }
+});
+
+function tryDir(dx, dy) {
+  if (!running || paused) return;
+  if (dx !== -dir.dx || dy !== -dir.dy) nextDir = { dx, dy };
+}
+
+document.getElementById('dU').addEventListener('click', () => tryDir(0, -1));
+document.getElementById('dD').addEventListener('click', () => tryDir(0,  1));
+document.getElementById('dL').addEventListener('click', () => tryDir(-1, 0));
+document.getElementById('dR').addEventListener('click', () => tryDir(1,  0));
+
+// Touch swipe on canvas
+let tx0 = 0, ty0 = 0;
+canvas.addEventListener('touchstart', e => {
+  tx0 = e.touches[0].clientX;
+  ty0 = e.touches[0].clientY;
+  e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx0;
+  const dy = e.changedTouches[0].clientY - ty0;
+  if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+  if (Math.abs(dx) > Math.abs(dy)) tryDir(dx > 0 ? 1 : -1, 0);
+  else tryDir(0, dy > 0 ? 1 : -1);
+  e.preventDefault();
+}, { passive: false });
+
+// Swipe on whole document for when canvas isn't full screen
+document.addEventListener('touchstart', e => {
+  if (e.target === canvas) return;
+  tx0 = e.touches[0].clientX;
+  ty0 = e.touches[0].clientY;
+}, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if (e.target === canvas) return;
+  const dx = e.changedTouches[0].clientX - tx0;
+  const dy = e.changedTouches[0].clientY - ty0;
+  if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  if (Math.abs(dx) > Math.abs(dy)) tryDir(dx > 0 ? 1 : -1, 0);
+  else tryDir(0, dy > 0 ? 1 : -1);
+}, { passive: true });
+
+// Tap title/game-over
+document.getElementById('startBtn').addEventListener('click', () => {
+  document.getElementById('titleScreen').style.display = 'none';
+  startGame();
+});
+
+document.getElementById('restartBtn').addEventListener('click', () => {
+  document.getElementById('gameOverScreen').style.display = 'none';
+  startGame();
+});
+
+// ══════════════════════════════════════
+// Init
+// ══════════════════════════════════════
+setupCanvas();
+highScore = loadHigh();
+document.getElementById('hudBest').textContent = highScore;
+
+// Draw idle board so canvas isn't blank
+render(0);
+
+window.addEventListener('resize', () => {
+  if (running) {
+    setupCanvas();
+  }
+});
+</script>
+</body>
+</html>
