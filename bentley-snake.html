@@ -393,7 +393,7 @@ function setupCanvas() {
 function drawBoard() {
   for (let y = 0; y < G; y++) {
     for (let x = 0; x < G; x++) {
-      ctx.fillStyle = (x + y) % 2 === 0 ? '#7DAA6C' : '#82B371';
+      ctx.fillStyle = (x + y) % 2 === 0 ? '#C8B870' : '#D2C278';
       ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
   }
@@ -497,29 +497,78 @@ function drawHead(gx, gy, d) {
   ctx.restore();
 }
 
-function drawBody(gx, gy, isTail) {
+// Filled bar connecting two adjacent grid cells so the body looks continuous
+function drawConnector(ax, ay, bx, by) {
+  const cax = ax * CELL + CELL / 2;
+  const cay = ay * CELL + CELL / 2;
+  const cbx = bx * CELL + CELL / 2;
+  const cby = by * CELL + CELL / 2;
+  const r = CELL * 0.38;
+  ctx.fillStyle = flashGreen ? '#3A6B42' : '#1A1A1A';
+  if (ax === bx) {
+    // vertical
+    const minY = Math.min(cay, cby);
+    ctx.fillRect(cax - r, minY, r * 2, Math.abs(cby - cay));
+  } else {
+    // horizontal
+    const minX = Math.min(cax, cbx);
+    ctx.fillRect(minX, cay - r, Math.abs(cbx - cax), r * 2);
+  }
+}
+
+// segDir: unit vector pointing away from the head (snake[i] - snake[i-1])
+function drawBody(gx, gy, idx, total, segDir) {
   const cx = gx * CELL + CELL / 2;
   const cy = gy * CELL + CELL / 2;
   const r = CELL * 0.38;
+  const isFirst = idx === 1;
+  const isLast  = idx === total - 1;
 
-  const bodyCol = flashGreen ? '#3A6B42' : '#1A1A1A';
+  const bodyCol  = flashGreen ? '#3A6B42' : '#1A1A1A';
   const chestCol = flashGreen ? '#6DC87D' : '#F5F0E8';
 
+  // Perpendicular to travel direction — legs always extend sideways, never along connectors
+  const px = -segDir.dy;
+  const py =  segDir.dx;
+
+  ctx.fillStyle = bodyCol;
+
+  // Front legs on first body segment (perpendicular to direction)
+  if (isFirst) {
+    ctx.beginPath(); ctx.ellipse(cx + px * r * 1.22, cy + py * r * 1.22, r * 0.36, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx - px * r * 1.22, cy - py * r * 1.22, r * 0.36, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Back legs on last segment (perpendicular to direction)
+  if (isLast) {
+    ctx.beginPath(); ctx.ellipse(cx + px * r * 1.22, cy + py * r * 1.22, r * 0.36, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx - px * r * 1.22, cy - py * r * 1.22, r * 0.36, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Body block
   ctx.fillStyle = bodyCol;
   ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.32);
   ctx.fill();
 
-  if (!isTail) {
-    // Tuxedo chest patch
+  // Single belly patch — only on the first segment (right behind the head)
+  if (isFirst) {
     ctx.fillStyle = chestCol;
     ctx.beginPath();
     ctx.ellipse(cx, cy, r * 0.38, r * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
-  } else {
-    // Tail nub
+  }
+
+  // Nubby tail on last segment — points straight back (away from snake)
+  if (isLast) {
     ctx.fillStyle = bodyCol;
+    const tailAngle = Math.atan2(segDir.dy, segDir.dx);
     ctx.beginPath();
-    ctx.ellipse(cx + r * 0.55, cy, r * 0.28, r * 0.18, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(
+      cx + segDir.dx * r * 0.68,
+      cy + segDir.dy * r * 0.68,
+      r * 0.3, r * 0.18,
+      tailAngle, 0, Math.PI * 2
+    );
     ctx.fill();
   }
 }
@@ -585,16 +634,25 @@ function drawGreenie(gx, gy, now) {
   ctx.translate(cx, cy);
   ctx.scale(pulse, pulse);
 
+  // White outline glow
+  ctx.shadowColor = 'rgba(255,255,255,0.95)';
+  ctx.shadowBlur = 7;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 1.5 / pulse; // compensate for scale
+
   ctx.fillStyle = '#4A8C54';
 
   // Left knobs
-  ctx.beginPath(); ctx.arc(-r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(-r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   // Right knobs
-  ctx.beginPath(); ctx.arc( r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc( r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc( r * 1.2, -r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc( r * 1.2,  r * 0.32, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   // Shaft
-  ctx.fillRect(-r * 1.2, -r * 0.26, r * 2.4, r * 0.52);
+  ctx.beginPath(); ctx.rect(-r * 1.2, -r * 0.26, r * 2.4, r * 0.52); ctx.fill(); ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
 
   // Highlight stripe
   ctx.fillStyle = '#7DC87D';
@@ -624,9 +682,19 @@ function render(now) {
   if (cheese) drawCheese(cheese.x, cheese.y, now);
   if (greenie) drawGreenie(greenie.x, greenie.y, now);
 
-  // Body (tail → neck, then head)
+  // Connectors first so segments sit on top and look continuous
+  for (let i = 0; i < snake.length - 1; i++) {
+    drawConnector(snake[i].x, snake[i].y, snake[i + 1].x, snake[i + 1].y);
+  }
+
+  // Body segments (tail → neck, then head on top)
   for (let i = snake.length - 1; i >= 1; i--) {
-    drawBody(snake[i].x, snake[i].y, i === snake.length - 1);
+    // Direction this segment points away from the head
+    const segDir = {
+      dx: snake[i].x - snake[i - 1].x,
+      dy: snake[i].y - snake[i - 1].y
+    };
+    drawBody(snake[i].x, snake[i].y, i, snake.length, segDir);
   }
   if (snake.length > 0) drawHead(snake[0].x, snake[0].y, dir);
 
